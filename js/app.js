@@ -56,7 +56,8 @@
   /* ---------- 공통 부품 ---------- */
   const brand = () => el('div', { class: 'brand' }, el('span', { class: 'brand-mark', html: LOGO }), el('span', null, '두뇌운동'));
   const tag = (pz) => el('span', { class: 'tag ' + DOMAIN[pz.domain].cls }, el('span', { class: 'tag-ico', 'aria-hidden': 'true' }, DOMAIN[pz.domain].ico), pz.domain);
-  const totalMinutes = () => DN.ORDER.reduce((a, id) => a + DN.puzzles[id].minutes, 0);
+  const todayOrder = () => DN.orderFor(DN.today());
+  const totalMinutes = () => todayOrder().reduce((a, id) => a + DN.puzzles[id].minutes, 0);
 
   function weekStrip() {
     const days = S.days();
@@ -106,7 +107,7 @@
       else startDaily();
     } }, startLabel);
 
-    const plan = DN.ORDER.map((id, i) => {
+    const plan = todayOrder().map((id, i) => {
       const pz = DN.puzzles[id];
       const state = i < prog.slot ? 'done' : i === prog.slot && !doneToday ? 'next' : '';
       return el('li', { class: 'plan-row ' + state },
@@ -178,7 +179,13 @@
               const p = S.profile(); store.set('profile', { ...p, registered: false });
               document.querySelectorAll('.overlay').forEach((o) => o.remove());
               renderHome();
-            } }, '둘째 날로 가정하기')))),
+            } }, '둘째 날로 가정하기'))),
+        el('div', { class: 'setting dev dev-col' }, el('span', null, '퍼즐 하나 골라 해 보기 (기록에 남지 않는 연습)'),
+          el('div', { class: 'dev-puzzles' }, DN.ALL.map((id) => el('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => {
+            document.querySelectorAll('.overlay').forEach((o) => o.remove());
+            run = { mode: 'extra', practice: true, order: [id], slot: 0 };
+            renderIntro(null);
+          } }, DN.puzzles[id].name))))),
       buttons: [{ label: '닫기', kind: 'primary', onClick: renderHome }],
     });
   }
@@ -232,21 +239,21 @@
     if (!store.get('firstDay', null)) store.set('firstDay', DN.today());
     const prog = S.progress();
     store.set('progress', prog);
-    run = { mode: 'daily', slot: prog.slot };
+    run = { mode: 'daily', order: todayOrder(), slot: prog.slot };
     renderIntro(null);
   }
   function startExtra() {
     const e = S.extra();
     store.set('extra', { date: DN.today(), count: e.count + 1 });
-    const id = DN.ORDER[Math.floor(Math.random() * DN.ORDER.length)];
-    run = { mode: 'extra', slot: DN.ORDER.indexOf(id) };
+    const id = DN.ALL[Math.floor(Math.random() * DN.ALL.length)];
+    run = { mode: 'extra', order: [id], slot: 0 };
     renderIntro(null);
   }
 
   function stepper() {
     if (run.mode !== 'daily') return el('div', { class: 'stepper extra' }, '추가 문제');
     return el('ol', { class: 'stepper', 'aria-label': `${config.slotsPerDay}개 중 ${run.slot + 1}번째` },
-      DN.ORDER.map((id, i) => el('li', { class: i < run.slot ? 'done' : i === run.slot ? 'now' : '' },
+      run.order.map((id, i) => el('li', { class: i < run.slot ? 'done' : i === run.slot ? 'now' : '' },
         el('span', { class: 'step-dot' }, i < run.slot ? '✓' : String(i + 1)),
         el('span', { class: 'step-label' }, DN.puzzles[id].name))));
   }
@@ -254,7 +261,7 @@
   /* 문제 소개: 무엇을, 어떻게, 몇 분 */
   function renderIntro(prevName) {
     tts.stop();
-    const pz = DN.puzzles[DN.ORDER[run.slot]];
+    const pz = DN.puzzles[run.order[run.slot]];
     const lv = S.levels()[pz.id] || 1;
     app.replaceChildren(el('div', { class: 'screen intro' },
       el('header', { class: 'play-top' },
@@ -275,7 +282,7 @@
   }
 
   function startSlot() {
-    const id = DN.ORDER[run.slot];
+    const id = run.order[run.slot];
     run.puzzle = DN.puzzles[id];
     run.level = S.levels()[id] || 1;
     run.item = 0;
@@ -401,7 +408,8 @@
     if (run.locked) return;
     run.locked = true;
     clearTimeout(idleTimer);
-    record(run.wrongs === 0 && !run.hinted && !run.revealed);
+    // 카드 짝 맞추기처럼 몇 번 틀리는 게 자연스러운 퍼즐은 퍼즐이 스스로 판단
+    record((run.q.selfOk ? run.q.selfOk() : run.wrongs === 0) && !run.hinted && !run.revealed);
     run.ui.stage.classList.add('correct');
     run.ui.primary.disabled = true;
     feedback(PRAISE[Math.floor(Math.random() * PRAISE.length)], 'good');
@@ -409,6 +417,7 @@
   }
 
   function record(self) {
+    if (run.practice) return; // 연습은 기록·레벨에 반영하지 않음
     const id = run.puzzle.id;
     const log = S.log();
     log[id] = [...(log[id] || []), self].slice(-12);
@@ -445,6 +454,7 @@
   function finishSlot() {
     if (run.q && run.q.destroy) run.q.destroy();
     clearTimeout(idleTimer);
+    if (run.practice) { run = null; renderHome(); return; }
     adjustLevel(run.puzzle.id);
     const doneName = run.puzzle.name;
     if (run.mode === 'extra') { renderComplete(true); return; }
@@ -497,7 +507,7 @@
           el('div', { class: 'stat' }, el('strong', null, `${minutes}분`), el('span', null, '운동한 시간')),
           el('div', { class: 'stat' }, el('strong', null, `${res.length}개`), el('span', null, '푼 문제')),
           el('div', { class: 'stat' }, el('strong', null, `${st}일`), el('span', null, '연속 참여'))),
-        !extra ? el('ul', { class: 'done-list' }, DN.ORDER.map((id) => el('li', null, el('span', { class: 'check' }, '✓'), el('span', { class: 'done-name' }, DN.puzzles[id].name), tag(DN.puzzles[id])))) : null,
+        !extra ? el('ul', { class: 'done-list' }, todayOrder().map((id) => el('li', null, el('span', { class: 'check' }, '✓'), el('span', { class: 'done-name' }, DN.puzzles[id].name), tag(DN.puzzles[id])))) : null,
         !extra ? el('div', null, el('h2', { class: 'card-title' }, '이번 주 기록'), weekStrip()) : null,
         el('div', { class: 'complete-actions' },
           el('button', { class: 'btn btn-secondary', type: 'button', onclick: renderHome }, '처음 화면으로'),
@@ -520,6 +530,7 @@
     applySettings();
     renderHome();
   }
-  DN.app = { renderHome, startDaily, startExtra, startSlot, get run() { return run; } };
+  function practice(id) { run = { mode: 'extra', practice: true, order: [id], slot: 0 }; renderIntro(null); }
+  DN.app = { renderHome, startDaily, startExtra, startSlot, practice, get run() { return run; } };
   boot();
 })();

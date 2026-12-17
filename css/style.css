@@ -279,6 +279,62 @@ button:focus-visible, input:focus-visible { outline: 4px solid var(--hint); outl
 .complete-actions .btn { min-height: 68px; }
 .complete-actions .btn:only-child { grid-column: 1 / -1; }
 
+/* ---------- 6. 거꾸로 쓴 낱말 ---------- */
+.reverse { gap: 22px; }
+.rev-word { display: flex; gap: 0.5em; padding: 10px 24px; border-radius: 16px; background: var(--accent-soft); font-size: 1.7em; font-weight: 800; letter-spacing: 0.02em; }
+.rev-slots { gap: 8px; }
+.rev-slots .slot { width: min(2.6em, calc((100cqw - (var(--n) - 1) * 8px) / var(--n))); height: auto; aspect-ratio: 1; }
+
+/* ---------- 7. 겹친 도형 ---------- */
+.overlap { width: 100%; display: grid; gap: 18px; justify-items: center; }
+.overlap-card { width: min(100%, 300px); aspect-ratio: 1; padding: 12px; border: 2px solid var(--line); border-radius: 18px; background: var(--card); }
+.overlap-svg { width: 100%; height: 100%; display: block; }
+.overlap-svg * { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.overlap-options { display: grid; grid-template-columns: repeat(var(--ocols), minmax(0, 1fr)); gap: 10px; width: min(100%, calc(var(--ocols) * 110px)); }
+.ex-overlap { width: 72px; height: 72px; padding: 4px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); }
+
+/* ---------- 8. 숫자를 기호로 ---------- */
+.numsym { width: 100%; display: grid; gap: 16px; justify-items: center; }
+.ns-target { display: grid; justify-items: center; gap: 2px; }
+.ns-num { font-size: 2.4em; font-weight: 900; line-height: 1.1; }
+.ns-hint { min-height: 1.3em; color: var(--hint); font-weight: 700; }
+.ns-display { width: min(100%, 560px); min-height: 2.6em; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 8px; padding: 10px 16px; border: 3px solid var(--primary); border-radius: 18px; background: var(--primary-soft); font-size: 1.5em; font-weight: 800; }
+.ns-display.right { background: var(--primary); color: #fff; }
+.ns-display.revealed { border-color: var(--hint); background: var(--hint-soft); color: var(--hint); }
+.ns-empty { font-size: 0.55em; font-weight: 600; color: #6F9B8F; }
+.ns-pad { display: flex; flex-wrap: wrap; gap: 10px; width: min(100%, 460px); }
+.ns-key { flex: 1 1 calc(100% / var(--k) - 10px); min-height: 86px; display: grid; place-items: center; align-content: center; gap: 2px; }
+.ns-pad .key-del { flex: 1 1 calc(50% - 10px); min-height: 56px; }
+.ns-big { font-size: 1.2em; line-height: 1; }
+.ns-val { font-size: 0.5em; color: var(--muted); }
+
+/* ---------- 9. 카드 짝 맞추기 ---------- */
+.cards { width: 100%; display: grid; gap: 12px; justify-items: center; }
+.card-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 12px; width: min(100%, calc(var(--cols) * 140px)); }
+.mcard { aspect-ratio: 3 / 4; padding: 0; border-radius: 16px; border: 3px solid var(--primary-dark); background: var(--primary); box-shadow: inset 0 0 0 6px var(--primary-dark), 0 3px 0 var(--line); }
+.card-face { display: none; width: 100%; height: 100%; place-items: center; }
+.card-face svg { width: 72%; height: auto; }
+.card-face .shape-svg * { fill: var(--c); stroke: var(--ink); stroke-width: 4; }
+.mcard.open, .mcard.peek { background: var(--card); border-color: var(--line); box-shadow: 0 3px 0 var(--line); animation: pop 0.2s ease-out; }
+.mcard.open .card-face, .mcard.peek .card-face { display: grid; }
+.mcard.matched { background: var(--primary-soft); border-color: var(--primary); box-shadow: none; }
+.ex-card { width: 44px; height: 58px; padding: 4px; display: grid; place-items: center; border-radius: 10px; border: 2px solid var(--line); background: var(--card); }
+.ex-card .shape-svg * { fill: var(--c); stroke: var(--ink); stroke-width: 4; }
+.ex-card.back { background: var(--primary); border-color: var(--primary-dark); }
+
+/* ---------- 10. 규칙 찾기 ---------- */
+.pattern { width: 100%; display: grid; gap: 24px; justify-items: center; }
+.seq { display: flex; gap: 10px; justify-content: center; width: 100%; }
+.seq-box { --b: min(88px, calc((100cqw - (var(--n) - 1) * 10px) / var(--n))); width: var(--b); aspect-ratio: 1; display: grid; place-items: center; padding: calc(var(--b) * 0.1); border: 2px solid var(--line); border-radius: 16px; background: var(--card); font-size: calc(var(--b) * 0.42); font-weight: 800; }
+.seq-box svg { width: 100%; height: 100%; }
+.seq-box.q { border: 3px dashed var(--hint); background: var(--hint-soft); color: var(--hint); }
+.seq-box.filled { border-style: solid; border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.seq-box.revealed { border-color: var(--hint); color: var(--hint); }
+.shape-opt { padding: 8px 18px; }
+.shape-opt svg { width: 64px; height: 64px; display: block; }
+.option-btn.right .shape-svg * { stroke: #fff; }
+.option-btn.dim { opacity: 0.3; }
+
 /* ---------- 태블릿 가로 / 큰 화면: 2단 배치 ---------- */
 @media (min-width: 900px) {
   .screen { padding-left: 32px; padding-right: 32px; }
@@ -294,6 +350,16 @@ button:focus-visible, input:focus-visible { outline: 4px solid var(--hint); outl
 
 /* ---------- 스마트폰 ---------- */
 @media (max-width: 600px) {
+
+  .rev-word { font-size: 1.4em; padding: 8px 16px; }
+  .rev-slots .slot { width: min(15vw, calc((100cqw - (var(--n) - 1) * 6px) / var(--n))); height: auto; font-size: min(8vw, 1.3em); }
+  .rev-slots { gap: 6px; }
+  .overlap-card { width: min(68vw, 260px); }
+  .card-grid { gap: 8px; }
+  .ns-num { font-size: 2em; }
+  .ns-key { min-height: 72px; }
+  .seq { flex-wrap: wrap; gap: 8px; }
+  .seq-box { --b: min(76px, max(60px, calc((100cqw - (var(--n) - 1) * 8px) / var(--n)))); }
   body { font-size: calc(var(--fs) * 0.85); }
   .step-count { display: none; }
   .font-label { display: none; }
@@ -324,7 +390,9 @@ button:focus-visible, input:focus-visible { outline: 4px solid var(--hint); outl
   .keypad { gap: 8px; }
   .key-del { font-size: 0.72em; }
   .symbol { gap: 12px; }
-  .equation { font-size: 1.35em; gap: 8px; }
+  .equation { font-size: 1.25em; gap: 8px; }
+  .eq-terms { flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .eq-row { gap: 6px; }
   .legend-cell .sym, .legend-cell .val { padding: 3px 6px; }
   .ex-box { font-size: 0.95em; padding: 4px 10px; }
   .example-body { gap: 6px; }
@@ -402,6 +470,35 @@ button:focus-visible, input:focus-visible { outline: 4px solid var(--hint); outl
   .example { grid-area: ex; align-self: stretch; align-content: center; }
   .intro-actions { grid-area: act; }
 
+
+  /* 6. 거꾸로 쓴 낱말 */
+  .reverse { gap: 4cqh; }
+  .rev-word { font-size: min(9cqh, 56px); padding: 1.5cqh 24px; }
+  .rev-slots .slot { width: min(16cqh, 104px, calc((100cqw - (var(--n) - 1) * 10px) / var(--n))); height: auto; font-size: min(8cqh, 52px); }
+
+  /* 7. 겹친 도형: 그림은 왼쪽, 보기는 오른쪽 */
+  .overlap { height: 100%; grid-template-columns: auto auto; align-content: center; column-gap: 5cqw; }
+  .overlap-card { width: min(86cqh, 44cqw); }
+  .overlap-options { width: min(46cqw, calc(43cqh * var(--ocols))); }
+
+  /* 8. 숫자를 기호로: 숫자와 기호판은 왼쪽, 버튼은 오른쪽 */
+  .numsym { height: 100%; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t pad" "d pad"; align-content: center; column-gap: 4cqw; row-gap: 3cqh; }
+  .ns-target { grid-area: t; } .ns-display { grid-area: d; font-size: min(7cqh, 44px); } .ns-pad { grid-area: pad; width: min(64cqh, 420px, 44cqw); }
+  .ns-num { font-size: min(16cqh, 96px); }
+  .ns-key { min-height: min(32cqh, 170px); }
+  .ns-pad .key-del { min-height: min(14cqh, 84px); font-size: min(4cqh, 22px); }
+  .ns-big { font-size: min(11cqh, 64px); }
+  .ns-val { font-size: min(4cqh, 24px); }
+
+  /* 9. 카드 */
+  .card-grid { width: min(100cqw, calc((100cqh - 64px - (var(--rows) - 1) * 12px) / var(--rows) * 0.75 * var(--cols) + (var(--cols) - 1) * 12px)); }
+
+  /* 10. 규칙 찾기 */
+  .pattern { gap: 7cqh; }
+  .seq-box { --b: min(22cqh, 120px, calc((100cqw - (var(--n) - 1) * 10px) / var(--n))); }
+  .seq-opt { min-height: min(18cqh, 110px); min-width: min(22cqh, 140px); font-size: min(8cqh, 48px); }
+  .shape-opt svg { width: min(12cqh, 72px); height: min(12cqh, 72px); }
+
   /* 홈: 화면 높이에 맞추고, 목록 줄은 남는 높이를 나눠 씀 */
   .screen.home { height: 100dvh; min-height: 0; }
   .home .appbar { min-height: 52px; }
@@ -418,3 +515,4 @@ button:focus-visible, input:focus-visible { outline: 4px solid var(--hint); outl
   .plan .btn-xl { min-height: 68px; flex: none; }
   .home .footnote { margin-top: 0; padding-top: 0; }
 }
+

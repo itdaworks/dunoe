@@ -106,7 +106,18 @@
     triangle: '<polygon points="50,12 91,86 9,86"/>',
     diamond: '<polygon points="50,7 93,50 50,93 7,50"/>',
     star: `<polygon points="${starPoints()}"/>`,
+    pentagon: `<polygon points="${polyPoints(5, 42, -90)}"/>`,
+    hexagon: `<polygon points="${polyPoints(6, 42, 0)}"/>`,
+    cross: '<polygon points="37,10 63,10 63,37 90,37 90,63 63,63 63,90 37,90 37,63 10,63 10,37 37,37"/>',
+    trapezoid: '<polygon points="30,20 70,20 92,82 8,82"/>',
   };
+  Object.assign(SHAPE_NAME, { pentagon: '오각형', hexagon: '육각형', cross: '십자', trapezoid: '사다리꼴' });
+  function polyPoints(n, rr, startDeg) {
+    return range(0, n - 1).map((i) => {
+      const a = ((startDeg + (360 / n) * i) * Math.PI) / 180;
+      return `${(50 + rr * Math.cos(a)).toFixed(1)},${(52 + rr * Math.sin(a)).toFixed(1)}`;
+    }).join(' ');
+  }
   const shapeSvg = (kind) =>
     `<svg viewBox="0 0 100 100" aria-hidden="true" class="shape-svg">${SHAPE_MARKUP[kind]}</svg>`;
 
@@ -426,5 +437,308 @@
     },
   };
 
-  DN.ORDER = ['jamo', 'shapes', 'symbol', 'dots', 'trail'];
+  /* ================= 6. 거꾸로 쓴 낱말 바로 읽기 (언어) ================= */
+  const WORDS = {
+    1: '바나나 자동차 냉장고 할머니 무지개 고구마 비행기 운동화 선풍기 우체국 시금치 호랑이 진달래 소나무 미역국 지하철 돋보기 주전자 손수건 도시락'.split(' '),
+    2: '할아버지 텔레비전 김치찌개 된장찌개 전기밥솥 해바라기 비빔국수 대한민국 노래자랑 무궁화꽃 고무장갑 횡단보도 전화번호 손톱깎이 동물병원 수박화채'.split(' '),
+    3: '아이스크림 엘리베이터 버스정류장 크리스마스 빨래건조대 생일케이크 오이소박이 할아버지안경 노인복지관 김치냉장고'.split(' '),
+  };
+  const FILLER = '가나다라마바사아자차카타파하고노도로모보소오조추'.split('');
+
+  P.reverse = {
+    id: 'reverse', domain: '언어', name: '거꾸로 쓴 낱말 바로 읽기', itemsPerRound: 2, minutes: 2,
+    how: '낱말이 거꾸로 적혀 있어요. 원래 낱말이 되도록 아래 글자를 앞에서부터 차례대로 눌러 주세요.',
+    example: '<span class="ex-box">차 동 자</span><span class="ex-op">→</span><span class="ex-box">자</span><span class="ex-box">동</span><span class="ex-box">차</span>',
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const word = pick(r, WORDS[lv]);
+      const chars = [...word];
+      const extra = { 1: 0, 2: 1, 3: 2 }[lv];
+      const tiles = shuffle(r, [...chars, ...sample(r, FILLER.filter((c) => !chars.includes(c)), extra)]);
+      let pos = 0;
+      const slots = chars.map(() => el('div', { class: 'slot' }));
+      const tileEls = tiles.map((t) => {
+        const b = el('button', { class: 'tile', type: 'button', onclick: () => tap(b, t) }, t);
+        return b;
+      });
+      const clearHint = () => tileEls.forEach((b) => b.classList.remove('pulse'));
+      function tap(b, t) {
+        if (pos >= chars.length) return;
+        if (t === chars[pos]) {
+          slots[pos].textContent = t;
+          slots[pos].classList.add('filled');
+          b.classList.add('used');
+          b.disabled = true;
+          pos++;
+          clearHint();
+          if (pos === chars.length) ctx.correct();
+        } else {
+          shake(b); shake(slots[pos]);
+          ctx.wrong('거꾸로 적힌 낱말을 맨 뒤 글자부터 읽어 보세요.');
+        }
+      }
+      return {
+        instruction: '거꾸로 적힌 낱말을 바로 읽어, 아래 글자를 순서대로 눌러 주세요.',
+        el: el('div', { class: 'jamo reverse', style: `--n:${chars.length}` },
+          el('div', { class: 'rev-word', 'aria-label': '거꾸로 적힌 낱말' }, [...chars].reverse().map((c) => el('span', { class: 'rev-ch' }, c))),
+          el('div', { class: 'jamo-row rev-slots' }, slots),
+          el('div', { class: 'tiles' }, tileEls)),
+        hint() { clearHint(); const b = tileEls.find((x) => !x.disabled && x.textContent === chars[pos]); if (b) b.classList.add('pulse'); },
+        reveal() {
+          clearHint();
+          for (; pos < chars.length; pos++) { slots[pos].textContent = chars[pos]; slots[pos].classList.add('filled', 'revealed'); }
+          tileEls.forEach((b) => (b.disabled = true));
+        },
+        _solve() { chars.forEach((c) => { const b = tileEls.find((x) => !x.disabled && x.textContent === c); b.click(); }); },
+      };
+    },
+  };
+
+  /* ================= 7. 겹친 도형 찾기 (시지각·주의) ================= */
+  const ALL_SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'pentagon', 'hexagon', 'cross', 'trapezoid'];
+
+  P.overlap = {
+    id: 'overlap', domain: '시지각·주의', name: '겹친 도형 찾기', itemsPerRound: 2, minutes: 2,
+    how: '여러 도형이 겹쳐 그려져 있어요. 그림 속에 들어 있는 도형을 아래 보기에서 모두 찾아 눌러 주세요.',
+    get example() {
+      return `<span class="ex-overlap">${overlapSvg([['circle', 42, 50, 0.62], ['square', 58, 50, 0.6]])}</span><span class="ex-op">→</span>`
+        + ['circle', 'square'].map((k) => `<span class="ex-shape on">${shapeSvg(k)}</span>`).join('');
+    },
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const cfg = { 1: { n: 2, opts: 6 }, 2: { n: 3, opts: 6 }, 3: { n: 4, opts: 8 } }[lv];
+      const present = sample(r, ALL_SHAPES, cfg.n);
+      const others = sample(r, ALL_SHAPES.filter((k) => !present.includes(k)), cfg.opts - cfg.n);
+      const options = shuffle(r, [...present, ...others]);
+      // 가운데를 중심으로 조금씩 어긋나게 겹쳐 그림
+      const placed = present.map((k, i) => {
+        const a = (i / cfg.n) * Math.PI * 2 + r() * 0.8;
+        const d = 10 + r() * 8;
+        return [k, 50 + Math.cos(a) * d, 50 + Math.sin(a) * d, 0.52 + r() * 0.16];
+      });
+      let found = 0, done = false;
+      const cells = options.map((k) => {
+        const b = el('button', { class: 'shape-cell', type: 'button', 'aria-label': SHAPE_NAME[k], html: shapeSvg(k) });
+        b.dataset.kind = k;
+        b.addEventListener('click', () => tap(b));
+        return b;
+      });
+      const clearHint = () => cells.forEach((c) => c.classList.remove('pulse'));
+      function tap(b) {
+        if (done || b.classList.contains('on')) return;
+        if (present.includes(b.dataset.kind)) {
+          b.classList.add('on'); found++; clearHint();
+          if (found === cfg.n) { done = true; ctx.correct(); }
+        } else {
+          shake(b);
+          ctx.wrong(`${SHAPE_NAME[b.dataset.kind]}은(는) 그림에 없어요.`);
+        }
+      }
+      return {
+        instruction: `그림 속에 들어 있는 도형 ${cfg.n}개를 모두 찾아 눌러 주세요.`,
+        el: el('div', { class: 'overlap', style: `--ocols:${cfg.opts / 2}` },
+          el('div', { class: 'overlap-card', html: overlapSvg(placed) }),
+          el('div', { class: 'overlap-options' }, cells)),
+        hint() { clearHint(); const c = cells.find((x) => present.includes(x.dataset.kind) && !x.classList.contains('on')); if (c) c.classList.add('pulse'); },
+        reveal() { clearHint(); done = true; cells.forEach((c) => { if (present.includes(c.dataset.kind)) c.classList.add('on'); }); },
+        _solve() { cells.filter((c) => present.includes(c.dataset.kind)).forEach((c) => c.click()); },
+      };
+    },
+  };
+  function overlapSvg(placed) {
+    return `<svg viewBox="0 0 100 100" aria-hidden="true" class="overlap-svg">${placed.map(([k, x, y, s]) =>
+      `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)}) translate(-50 -50)">${SHAPE_MARKUP[k]}</g>`).join('')}</svg>`;
+  }
+
+  /* ================= 8. 숫자를 기호로 바꾸기 (수리) ================= */
+  const UNITS = [{ sym: '■', val: 100, name: '백' }, { sym: '●', val: 10, name: '십' }, { sym: '△', val: 1, name: '일' }];
+
+  P.numsym = {
+    id: 'numsym', domain: '수리', name: '숫자를 기호로 바꾸기', itemsPerRound: 3, minutes: 2,
+    how: '약속대로 숫자를 기호로 바꿉니다. ●는 10, △는 1이에요. 기호 버튼을 눌러 숫자를 만들고 [확인]을 눌러 주세요.',
+    example: '<span class="ex-box">24</span><span class="ex-op">→</span><span class="ex-box">●● △△△△</span>',
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const units = lv === 3 ? UNITS : UNITS.slice(1);
+      const n = lv === 1 ? randInt(r, 11, 39) : lv === 2 ? randInt(r, 41, 99) : randInt(r, 101, 299);
+      const need = units.map((u) => Math.floor((n % (u.val * 10 || 1000)) / u.val));
+      if (lv === 3) need[0] = Math.floor(n / 100);
+      const have = units.map(() => 0);
+      const history = [];
+      let done = false;
+      const display = el('div', { class: 'ns-display', 'aria-live': 'polite' });
+      const hintEl = el('div', { class: 'ns-hint' });
+      const show = () => {
+        display.replaceChildren(...(history.length ? units.flatMap((u, i) => Array.from({ length: have[i] }, () => el('span', { class: 'ns-sym' }, u.sym))) : [el('span', { class: 'ns-empty' }, '여기에 기호가 놓여요')]));
+      };
+      const addBtns = units.map((u, i) => el('button', { class: 'key ns-key', type: 'button', onclick: () => { if (done) return; have[i]++; history.push(i); show(); } },
+        el('span', { class: 'ns-big' }, u.sym), el('span', { class: 'ns-val' }, `= ${u.val}`)));
+      const delBtn = el('button', { class: 'key key-del', type: 'button', onclick: () => { if (done || !history.length) return; have[history.pop()]--; show(); } }, '하나 지우기');
+      const clrBtn = el('button', { class: 'key key-del', type: 'button', onclick: () => { if (done) return; have.fill(0); history.length = 0; show(); } }, '모두 지우기');
+      function check() {
+        if (done || !history.length) return;
+        if (have.every((v, i) => v === need[i])) { done = true; display.classList.add('right'); ctx.correct(); return; }
+        shake(display);
+        ctx.wrong('개수를 한 번 더 세어 볼까요?');
+      }
+      ctx.setAction('확인', true);
+      show();
+      return {
+        instruction: `${n}을(를) 기호로 바꿔 보세요.`,
+        el: el('div', { class: 'numsym' },
+          el('div', { class: 'ns-target' }, el('span', { class: 'ns-num' }, String(n)), hintEl),
+          display,
+          el('div', { class: 'ns-pad', style: `--k:${units.length}` }, addBtns, delBtn, clrBtn)),
+        submit: check,
+        hint() { hintEl.textContent = units.map((u, i) => `${u.sym} ${need[i]}개`).join(' · '); },
+        reveal() { done = true; units.forEach((u, i) => { have[i] = need[i]; }); history.push(0); show(); display.classList.add('revealed'); },
+        _solve() { units.forEach((u, i) => { for (let k = 0; k < need[i]; k++) addBtns[i].click(); }); check(); },
+      };
+    },
+  };
+
+  /* ================= 9. 카드 짝 맞추기 (기억) ================= */
+  const CARD_COLORS = ['#E9A23B', '#2E66C7', '#B23A55', '#1E6B5C', '#7B4FB8', '#C2611F'];
+
+  P.cards = {
+    id: 'cards', domain: '기억', name: '카드 짝 맞추기', itemsPerRound: 1, minutes: 2,
+    how: '처음에 카드 그림을 잠깐 보여 드려요. 잘 기억했다가, 같은 그림 카드 두 장을 차례로 눌러 짝을 맞춰 주세요.',
+    get example() {
+      return ['star', 'circle', 'star'].map((k, i) => `<span class="ex-card${i === 1 ? ' back' : ''}" style="--c:${CARD_COLORS[i === 1 ? 1 : 0]}">${i === 1 ? '' : shapeSvg(k)}</span>`).join('');
+    },
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const cfg = { 1: { pairs: 3, cols: 3, preview: 5 }, 2: { pairs: 4, cols: 4, preview: 4 }, 3: { pairs: 6, cols: 4, preview: 3 } }[lv];
+      const kinds = sample(r, ALL_SHAPES, cfg.pairs);
+      const colors = sample(r, CARD_COLORS, cfg.pairs);
+      const faces = shuffle(r, [...range(0, cfg.pairs - 1), ...range(0, cfg.pairs - 1)]);
+      const timers = [];
+      let enabled = false, first = null, lock = false, matched = 0, misses = 0;
+      const status = el('div', { class: 'dot-status' });
+      const cards = faces.map((f) => {
+        const c = el('button', { class: 'mcard open', type: 'button', 'aria-label': '카드' },
+          el('span', { class: 'card-face', style: `--c:${colors[f]}`, html: shapeSvg(kinds[f]) }));
+        c.dataset.face = f;
+        c.addEventListener('click', () => flip(c));
+        return c;
+      });
+      function flip(c) {
+        if (!enabled || lock || c.classList.contains('open')) return;
+        c.classList.add('open');
+        if (!first) { first = c; return; }
+        if (first.dataset.face === c.dataset.face) {
+          first.classList.add('matched'); c.classList.add('matched');
+          first = null; matched++;
+          if (matched === cfg.pairs) ctx.correct();
+        } else {
+          misses++;
+          lock = true;
+          const a = first; first = null;
+          timers.push(setTimeout(() => { a.classList.remove('open'); c.classList.remove('open'); lock = false; }, 1000));
+        }
+      }
+      let left = cfg.preview;
+      status.textContent = `잘 보세요… ${left}`;
+      const tick = () => {
+        left--;
+        if (left > 0) { status.textContent = `잘 보세요… ${left}`; timers.push(setTimeout(tick, 1000)); return; }
+        cards.forEach((c) => c.classList.remove('open'));
+        status.textContent = '';
+        enabled = true;
+        ctx.setInstruction('같은 그림 카드 두 장을 차례로 눌러 짝을 맞춰 주세요.');
+      };
+      timers.push(setTimeout(tick, 1000));
+      return {
+        instruction: '카드 그림을 잘 보고 기억해 주세요.',
+        el: el('div', { class: 'cards' }, status, el('div', { class: 'card-grid', style: `--cols:${cfg.cols};--rows:${Math.ceil((cfg.pairs * 2) / cfg.cols)}` }, cards)),
+        // 몇 번 틀리는 건 자연스러운 과정: 짝 수만큼까지는 혼자 해낸 것으로 봄
+        selfOk: () => misses <= cfg.pairs,
+        hint() {
+          if (!enabled || lock) return;
+          const hidden = cards.filter((c) => !c.classList.contains('matched') && !c.classList.contains('open'));
+          hidden.forEach((c) => c.classList.add('peek'));
+          timers.push(setTimeout(() => hidden.forEach((c) => c.classList.remove('peek')), 1300));
+        },
+        reveal() { cards.forEach((c) => c.classList.add('open', 'matched')); },
+        destroy() { timers.forEach(clearTimeout); },
+        _solve() {
+          timers.forEach(clearTimeout); enabled = true; lock = false;
+          cards.forEach((c) => c.classList.remove('open'));
+          range(0, cfg.pairs - 1).forEach((f) => cards.filter((c) => c.dataset.face === String(f)).forEach((c) => flip(c)));
+        },
+      };
+    },
+  };
+
+  /* ================= 10. 규칙 찾아 빈칸 채우기 (실행) ================= */
+  P.pattern = {
+    id: 'pattern', domain: '실행', name: '규칙 찾아 빈칸 채우기', itemsPerRound: 3, minutes: 2,
+    how: '늘어선 숫자나 모양에는 규칙이 있어요. 규칙을 찾아 빈칸(?)에 들어갈 것을 아래에서 골라 주세요.',
+    example: '<span class="ex-box">2</span><span class="ex-box">4</span><span class="ex-box">6</span><span class="ex-box ex-ans">?</span><span class="ex-op">→ 8</span>',
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const useShape = r() < 0.5;
+      let seq, kind;
+      if (!useShape) {
+        kind = 'num';
+        if (lv === 1) { const s = randInt(r, 1, 9), k = randInt(r, 1, 3); seq = range(0, 4).map((i) => s + k * i); }
+        else if (lv === 2) {
+          const k = randInt(r, 2, 10);
+          if (r() < 0.5) { const s = randInt(r, 1, 20); seq = range(0, 4).map((i) => s + k * i); }
+          else { const s = randInt(r, 5 * k, 5 * k + 30); seq = range(0, 4).map((i) => s - k * i); }
+        } else if (r() < 0.5) { const s = randInt(r, 1, 5); seq = range(0, 4).map((i) => s * 2 ** i); }
+        else { const s = randInt(r, 1, 10), a = randInt(r, 1, 4), b = randInt(r, 5, 9); seq = [s]; for (let i = 1; i < 6; i++) seq.push(seq[i - 1] + (i % 2 ? a : b)); }
+      } else {
+        kind = 'shape';
+        const motif = lv === 1 ? sample(r, SHAPES, 2) : lv === 2 ? sample(r, SHAPES, 3) : (() => { const [x, y] = sample(r, ALL_SHAPES, 2); return r() < 0.5 ? [x, x, y] : [x, y, y]; })();
+        const len = lv === 1 ? 6 : lv === 2 ? 6 : 7;
+        seq = range(0, len - 1).map((i) => motif[i % motif.length]);
+      }
+      const miss = lv === 1 ? seq.length - 1 : randInt(r, 1, seq.length - 1);
+      const answer = seq[miss];
+      let opts;
+      if (kind === 'num') {
+        const diff = Math.abs(seq[1] - seq[0]) || 1;
+        const cand = [...new Set([answer + 1, answer - 1, answer + diff, answer - diff, answer + 2, answer + 10].filter((v) => v > 0 && v !== answer))];
+        opts = shuffle(r, [answer, ...sample(r, cand, lv === 1 ? 2 : 3)]);
+      } else {
+        const pool = [...new Set([...seq, ...ALL_SHAPES])].filter((k) => k !== answer);
+        opts = shuffle(r, [answer, ...sample(r, pool.slice(0, 5), lv === 1 ? 2 : 3)]);
+      }
+      const show = (v) => (kind === 'num' ? String(v) : shapeSvg(v));
+      const qBox = el('span', { class: 'seq-box q' }, '?');
+      const boxes = seq.map((v, i) => (i === miss ? qBox : el('span', { class: 'seq-box', html: show(v) })));
+      let done = false;
+      const optBtns = opts.map((v) => {
+        const b = el('button', { class: 'option-btn seq-opt' + (kind === 'shape' ? ' shape-opt' : ''), type: 'button', html: show(v) });
+        b.addEventListener('click', () => choose(b, v));
+        return b;
+      });
+      function choose(b, v) {
+        if (done || b.disabled) return;
+        if (v === answer) { done = true; qBox.innerHTML = show(answer); qBox.classList.add('filled'); b.classList.add('right'); ctx.correct(); }
+        else { shake(b); ctx.wrong('규칙을 다시 살펴볼까요? 앞뒤가 어떻게 바뀌는지 보세요.'); }
+      }
+      return {
+        instruction: '규칙을 찾아 빈칸(?)에 들어갈 것을 골라 주세요.',
+        el: el('div', { class: 'pattern', style: `--n:${seq.length}` }, el('div', { class: 'seq' }, boxes), el('div', { class: 'count-options' }, optBtns)),
+        hint() { const w = optBtns.find((b, i) => opts[i] !== answer && !b.disabled); if (w) { w.disabled = true; w.classList.add('dim'); } },
+        reveal() { done = true; qBox.innerHTML = show(answer); qBox.classList.add('filled', 'revealed'); optBtns.forEach((b, i) => { if (opts[i] === answer) b.classList.add('right'); b.disabled = true; }); },
+        _solve() { optBtns[opts.indexOf(answer)].click(); },
+      };
+    },
+  };
+
+  /* ================= 영역과 순환 ================= */
+  // 영역마다 퍼즐 2종. 날짜에 따라 번갈아 하루 5문제를 구성
+  DN.DOMAINS = [
+    ['언어', ['jamo', 'reverse']],
+    ['시지각·주의', ['shapes', 'overlap']],
+    ['수리', ['symbol', 'numsym']],
+    ['기억', ['dots', 'cards']],
+    ['실행', ['trail', 'pattern']],
+  ];
+  DN.ALL = DN.DOMAINS.flatMap(([, ids]) => ids);
+  DN.dayIndex = (iso) => { const [y, m, d] = iso.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 864e5); };
+  DN.orderFor = (iso) => DN.DOMAINS.map(([, ids], i) => ids[(DN.dayIndex(iso) + i) % ids.length]);
 })();
