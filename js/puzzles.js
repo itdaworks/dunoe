@@ -1,0 +1,425 @@
+/* 두뇌운동 MVP - 퍼즐 5종
+ * 각 퍼즐: create(ctx) → { el, instruction, hint(), reveal(), endsOnReveal, destroy() }
+ * ctx: { level, rnd, correct(), wrong(msg), setInstruction(text) }
+ */
+(function () {
+  'use strict';
+  const { el, svgEl, pick, shuffle, sample, randInt, range, shake } = DN;
+  const P = (DN.puzzles = {});
+
+  /* ================= 1. 자모 나누기 (언어) ================= */
+  const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+  const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+  const JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+  const SYLLABLES = {
+    1: '산달별집밥옷공밤숲책문손발물불강곰감눈말'.split(''),
+    2: '꽃떡빵쌀꿈뺨쑥왕원귤괜뭘꽉쌍딸'.split(''),
+    3: '닭값삶앉읽넓젊몫흙밟굶없많끓핥'.split(''),
+  };
+  function decompose(ch) {
+    const c = ch.charCodeAt(0) - 0xac00;
+    if (c < 0 || c > 11171) return null;
+    const parts = [CHO[Math.floor(c / 588)], JUNG[Math.floor((c % 588) / 28)]];
+    const jong = c % 28;
+    if (jong) parts.push(JONG[jong]);
+    return parts;
+  }
+  DN.decompose = decompose;
+
+  P.jamo = {
+    id: 'jamo', domain: '언어', name: '자모 나누기', itemsPerRound: 3, minutes: 2,
+    how: '글자 하나를 자음, 모음, 받침으로 나눕니다. 아래 조각을 순서대로 누르면 빈칸이 채워져요.',
+    example: '<span class="ex-box">달</span><span class="ex-op">→</span><span class="ex-box">ㄷ</span><span class="ex-op">+</span><span class="ex-box">ㅏ</span><span class="ex-op">+</span><span class="ex-box">ㄹ</span>',
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const ch = pick(r, SYLLABLES[lv]);
+      const parts = decompose(ch);
+      const tileCount = { 1: 6, 2: 8, 3: 9 }[lv];
+      const consonants = [...new Set([...CHO, ...JONG.filter(Boolean)])];
+      const pool = [...consonants, ...JUNG].filter((j) => !parts.includes(j));
+      const tiles = shuffle(r, [...parts, ...sample(r, pool, tileCount - parts.length)]);
+
+      let pos = 0;
+      const slots = parts.map(() => el('div', { class: 'slot' }));
+      const tileEls = tiles.map((t) => {
+        const b = el('button', { class: 'tile', type: 'button', onclick: () => tap(b, t) }, t);
+        return b;
+      });
+      function clearHint() { tileEls.forEach((b) => b.classList.remove('pulse')); }
+      function tap(b, t) {
+        if (pos >= parts.length) return;
+        if (t === parts[pos]) {
+          slots[pos].textContent = t;
+          slots[pos].classList.add('filled');
+          b.classList.add('used');
+          b.disabled = true;
+          pos++;
+          clearHint();
+          if (pos === parts.length) ctx.correct();
+        } else {
+          shake(b);
+          shake(slots[pos]);
+          ctx.wrong();
+        }
+      }
+      const labels = parts.length > 2 ? '자음, 모음, 받침' : '자음과 모음';
+      return {
+        instruction: `‘${ch}’를 ${labels}으로 나눠 보세요.`,
+        el: el('div', { class: 'jamo' },
+          el('div', { class: 'jamo-row' },
+            el('div', { class: 'syllable' }, ch),
+            el('div', { class: 'arrow', 'aria-hidden': 'true' }, '→'),
+            slots.flatMap((s, i) => (i ? [el('span', { class: 'plus' }, '+'), s] : [s]))),
+          el('div', { class: 'tiles' }, tileEls)),
+        hint() {
+          clearHint();
+          const b = tileEls.find((x) => !x.disabled && x.textContent === parts[pos]);
+          if (b) b.classList.add('pulse');
+        },
+        reveal() {
+          clearHint();
+          for (; pos < parts.length; pos++) {
+            slots[pos].textContent = parts[pos];
+            slots[pos].classList.add('filled', 'revealed');
+          }
+          tileEls.forEach((b) => (b.disabled = true));
+        },
+      };
+    },
+  };
+
+  /* ================= 2. 도형 찾아 칠하고 세기 (시지각·주의) ================= */
+  const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star'];
+  const SHAPE_NAME = { circle: '동그라미', square: '네모', triangle: '세모', diamond: '마름모', star: '별' };
+  function starPoints() {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = ((-90 + i * 36) * Math.PI) / 180;
+      const rr = i % 2 ? 19 : 44;
+      pts.push(`${(50 + rr * Math.cos(a)).toFixed(1)},${(53 + rr * Math.sin(a)).toFixed(1)}`);
+    }
+    return pts.join(' ');
+  }
+  const SHAPE_MARKUP = {
+    circle: '<circle cx="50" cy="50" r="38"/>',
+    square: '<rect x="15" y="15" width="70" height="70"/>',
+    triangle: '<polygon points="50,12 91,86 9,86"/>',
+    diamond: '<polygon points="50,7 93,50 50,93 7,50"/>',
+    star: `<polygon points="${starPoints()}"/>`,
+  };
+  const shapeSvg = (kind) =>
+    `<svg viewBox="0 0 100 100" aria-hidden="true" class="shape-svg">${SHAPE_MARKUP[kind]}</svg>`;
+
+  P.shapes = {
+    id: 'shapes', domain: '시지각·주의', name: '도형 찾아 칠하고 세기', itemsPerRound: 1, minutes: 2,
+    how: '보기와 같은 모양을 모두 찾아 누르면 색이 칠해져요. 다 찾으면 모두 몇 개인지 고릅니다.',
+    get example() { return ['star', 'circle', 'star', 'square'].map((k, i) => `<span class="ex-shape${i % 2 ? '' : ' on'}">${shapeSvg(k)}</span>`).join(''); },
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const cfg = { 1: { kinds: 2, total: 12, cols: 4, t: [3, 5] }, 2: { kinds: 3, total: 20, cols: 5, t: [4, 7] }, 3: { kinds: 4, total: 28, cols: 7, t: [5, 9] } }[lv];
+      const kinds = sample(r, SHAPES, cfg.kinds);
+      const target = kinds[0];
+      const n = randInt(r, cfg.t[0], cfg.t[1]);
+      const others = range(1, cfg.total - n).map(() => pick(r, kinds.slice(1)));
+      const items = shuffle(r, [...Array(n).fill(target), ...others]);
+
+      let found = 0, phase = 1;
+      const cells = items.map((kind) => {
+        const b = el('button', { class: 'shape-cell', type: 'button', 'aria-label': SHAPE_NAME[kind], html: shapeSvg(kind) });
+        b.dataset.kind = kind;
+        b.addEventListener('click', () => tap(b));
+        return b;
+      });
+      const grid = el('div', { class: 'shape-grid', style: `--cols:${cfg.cols}` }, cells);
+      const options = el('div', { class: 'count-options', hidden: true });
+      const answers = shuffle(r, n > 1 ? [n - 1, n, n + 1] : [n, n + 1, n + 2]);
+      const optBtns = answers.map((v) =>
+        el('button', { class: 'option-btn', type: 'button', onclick: (e) => choose(e.currentTarget, v) }, `${v}개`));
+      options.append(...optBtns);
+
+      function clearHint() { cells.forEach((c) => c.classList.remove('pulse')); }
+      function tap(b) {
+        if (phase !== 1 || b.classList.contains('on')) return;
+        if (b.dataset.kind === target) {
+          b.classList.add('on');
+          found++;
+          clearHint();
+          if (found === n) toCount();
+        } else {
+          shake(b);
+          ctx.wrong(`그건 ${SHAPE_NAME[b.dataset.kind]}예요. ${SHAPE_NAME[target]}를 찾아 주세요.`);
+        }
+      }
+      function toCount() {
+        phase = 2;
+        options.hidden = false;
+        ctx.setInstruction(`잘 찾으셨어요. 색칠한 ${SHAPE_NAME[target]}는 모두 몇 개인가요?`);
+      }
+      function choose(btn, v) {
+        if (phase !== 2) return;
+        if (v === n) { btn.classList.add('right'); phase = 3; ctx.correct(); }
+        else { shake(btn); ctx.wrong('한 번 더 세어 볼까요?'); }
+      }
+      return {
+        instruction: `${SHAPE_NAME[target]}를 모두 찾아 눌러 주세요.`,
+        el: el('div', { class: 'shapes' },
+          el('div', { class: 'target-card' }, el('span', { class: 'target-label' }, '찾을 모양'), el('span', { class: 'target-shape', html: shapeSvg(target) })),
+          grid, options),
+        hint() {
+          clearHint();
+          if (phase === 1) {
+            const c = cells.find((x) => x.dataset.kind === target && !x.classList.contains('on'));
+            if (c) c.classList.add('pulse');
+          } else if (phase === 2) {
+            let k = 0;
+            cells.forEach((c) => { if (c.classList.contains('on')) c.append(el('span', { class: 'badge' }, String(++k))); });
+          }
+        },
+        reveal() {
+          clearHint();
+          cells.forEach((c) => { if (c.dataset.kind === target) c.classList.add('on'); });
+          if (phase === 1) toCount();
+          optBtns.forEach((b, i) => { if (answers[i] === n) b.classList.add('right'); b.disabled = true; });
+          phase = 3;
+        },
+      };
+    },
+  };
+
+  /* ================= 3. 기호 계산 (수리) ================= */
+  const SYMBOLS = ['★', '●', '▲', '■', '◆', '♥︎', '♣︎', '♠︎', '♪︎'];
+
+  P.symbol = {
+    id: 'symbol', domain: '수리', name: '기호 계산', itemsPerRound: 3, minutes: 2,
+    how: '표에서 기호가 어떤 숫자인지 보고 계산합니다. 답을 누른 뒤 [확인]을 눌러요.',
+    example: '<span class="ex-box">★=3</span><span class="ex-box">●=5</span><span class="ex-op">→</span><span class="ex-box">★ + ●</span><span class="ex-op">=</span><span class="ex-box ex-ans">8</span>',
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const cfg = { 1: { n: 5, max: 9, terms: 2, minus: false }, 2: { n: 7, max: 15, terms: 2, minus: true }, 3: { n: 9, max: 20, terms: 3, minus: true } }[lv];
+      const syms = sample(r, SYMBOLS, cfg.n);
+      const vals = sample(r, range(1, cfg.max), cfg.n);
+      let idx, ops, answer;
+      for (let tries = 0; tries < 100; tries++) {
+        idx = sample(r, range(0, cfg.n - 1), cfg.terms);
+        ops = range(2, cfg.terms).map(() => (cfg.minus && r() < 0.5 ? '−' : '+'));
+        let total = vals[idx[0]], ok = true;
+        ops.forEach((op, i) => {
+          total = op === '+' ? total + vals[idx[i + 1]] : total - vals[idx[i + 1]];
+          if (total < 0) ok = false;
+        });
+        answer = total;
+        if (ok) break;
+      }
+
+      const legend = el('div', { class: 'legend' },
+        syms.map((s, i) => el('div', { class: 'legend-cell' }, el('span', { class: 'sym' }, s), el('span', { class: 'val' }, String(vals[i])))));
+      const termEls = idx.map((i) => el('span', { class: 'term' }, el('span', { class: 'sym' }, syms[i]), el('span', { class: 'term-val' }, String(vals[i]))));
+      const display = el('span', { class: 'answer-box' }, '?');
+      const eq = el('div', { class: 'equation' }, termEls.flatMap((t, i) => (i ? [el('span', { class: 'op' }, ops[i - 1]), t] : [t])), el('span', { class: 'op' }, '='), display);
+
+      let input = '', done = false;
+      const show = () => { display.textContent = input || '?'; display.classList.toggle('empty', !input); };
+      const keys = ['1','2','3','4','5','6','7','8','9','지우기','0','모두 지우기'].map((k) =>
+        el('button', { class: 'key' + (k.length > 1 ? ' key-del' : ''), type: 'button', onclick: () => press(k) }, k));
+      ctx.setAction('확인', true);
+      function press(k) {
+        if (done) return;
+        if (k === '지우기') input = input.slice(0, -1);
+        else if (k === '모두 지우기') input = '';
+        else if (k === '확인') {
+          if (!input) return;
+          if (Number(input) === answer) { done = true; display.classList.add('right'); ctx.correct(); return; }
+          shake(display); input = ''; ctx.wrong('계산을 한 번 더 볼까요?');
+        } else if (input.length < 3) input += k;
+        show();
+      }
+      show();
+      return {
+        instruction: '표를 보고 기호를 숫자로 바꿔 계산하세요.',
+        el: el('div', { class: 'symbol' }, legend, eq, el('div', { class: 'keypad' }, keys)),
+        submit() { press('확인'); },
+        hint() { termEls.forEach((t) => t.classList.add('show-val')); },
+        reveal() { done = true; input = String(answer); show(); display.classList.add('revealed'); termEls.forEach((t) => t.classList.add('show-val')); },
+      };
+    },
+  };
+
+  /* ================= 4. 점 위치 (보고 찍기 / 기억해서 찍기) ================= */
+  P.dots = {
+    id: 'dots', domain: '기억', name: '점 위치 기억하기', itemsPerRound: 2, minutes: 2,
+    how: '점이 찍힌 자리를 보고 똑같은 자리에 점을 찍습니다. 익숙해지면 잠깐 보고 기억해서 찍어요.',
+    example: '<span class="ex-grid">' + [1,0,0,1,0,1,0,0,0,0,1,0].map((v) => `<i class="${v ? 'on' : ''}"></i>`).join('') + '</span>',
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const cfg = { 1: { size: 4, k: [3, 4], mode: 'copy' }, 2: { size: 4, k: [5, 6], mode: 'memory', show: 4 }, 3: { size: 5, k: [7, 8], mode: 'memory', show: 3 } }[lv];
+      const N = cfg.size * cfg.size;
+      const answer = new Set(sample(r, range(0, N - 1), randInt(r, cfg.k[0], cfg.k[1])));
+      const picked = new Set();
+      const timers = [];
+      let enabled = cfg.mode === 'copy', done = false;
+
+      const makeGrid = (interactive) => {
+        const cells = range(0, N - 1).map((i) => {
+          const c = el(interactive ? 'button' : 'div', { class: 'dot-cell', type: interactive ? 'button' : null, 'aria-label': `${Math.floor(i / cfg.size) + 1}번째 줄 ${(i % cfg.size) + 1}번째 칸` });
+          if (interactive) c.addEventListener('click', () => toggle(i));
+          return c;
+        });
+        return { cells, node: el('div', { class: 'dot-grid' + (interactive ? '' : ' ref'), style: `--size:${cfg.size}` }, cells) };
+      };
+      const input = makeGrid(true);
+      const status = el('div', { class: 'dot-status' });
+
+      function toggle(i) {
+        if (!enabled || done) return;
+        if (picked.has(i)) picked.delete(i); else picked.add(i);
+        input.cells[i].classList.toggle('on', picked.has(i));
+        input.cells[i].classList.remove('pulse');
+      }
+      function check() {
+        if (!enabled || done) return;
+        const wrong = [...picked].filter((i) => !answer.has(i));
+        const missing = [...answer].filter((i) => !picked.has(i));
+        if (!wrong.length && !missing.length) { done = true; ctx.correct(); return; }
+        wrong.forEach((i) => { picked.delete(i); input.cells[i].classList.remove('on'); shake(input.cells[i]); });
+        ctx.wrong(missing.length && !wrong.length ? `거의 다 됐어요. ${missing.length}개가 더 있어요.` : '조금 달라요. 다시 볼까요?');
+      }
+      function showAnswerOn(cells, cls) { answer.forEach((i) => cells[i].classList.add(cls)); }
+      function hideAnswerOn(cells, cls) { answer.forEach((i) => cells[i].classList.remove(cls)); }
+
+      ctx.setAction('다 했어요', cfg.mode === 'copy');
+      let body;
+      if (cfg.mode === 'copy') {
+        const ref = makeGrid(false);
+        showAnswerOn(ref.cells, 'on');
+        body = el('div', { class: 'dots-pair' },
+          el('div', { class: 'grid-wrap' }, el('div', { class: 'grid-caption' }, '보기'), ref.node),
+          el('div', { class: 'grid-wrap' }, el('div', { class: 'grid-caption' }, '여기에 찍기'), input.node));
+      } else {
+        showAnswerOn(input.cells, 'on');
+        let left = cfg.show;
+        status.textContent = `잘 기억하세요… ${left}`;
+        const tick = () => {
+          left--;
+          if (left > 0) { status.textContent = `잘 기억하세요… ${left}`; timers.push(setTimeout(tick, 1000)); return; }
+          hideAnswerOn(input.cells, 'on');
+          enabled = true;
+          status.textContent = '';
+          ctx.setAction('다 했어요', true);
+          ctx.setInstruction('기억한 자리에 점을 찍고 [다 했어요]를 눌러 주세요.');
+        };
+        timers.push(setTimeout(tick, 1000));
+        body = el('div', { class: 'grid-wrap single' }, input.node);
+      }
+      /* 문제 칸의 크기를 재서, 점판이 더 크게 나오는 배치(좌우 / 위아래)를 고름 */
+      const root = el('div', { class: 'dots' }, cfg.mode === 'memory' ? status : null, body);
+      let ro = null;
+      function layout() {
+        const work = root.closest('.work');
+        if (!work) return;
+        const cs = getComputedStyle(work);
+        const W = work.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        // 높이는 화면 기준으로 계산 (내용 크기에 끌려가지 않게)
+        const bar = document.querySelector('.actionbar');
+        const top = work.getBoundingClientRect().top + window.scrollY;
+        const H = window.innerHeight - top - (bar ? bar.offsetHeight : 0) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12 - (cfg.mode === 'memory' ? status.offsetHeight + 12 : 0);
+        let size;
+        if (cfg.mode === 'copy') {
+          const cap = 34, gap = 20;
+          const side = Math.min((W - gap) / 2, H - cap);
+          const stack = Math.min(W, (H - 2 * cap - gap) / 2);
+          // 둘 다 너무 작으면 위아래로 (가로 폭을 넘지 않고 세로로 조금 스크롤)
+          const vertical = stack > side || side < cfg.size * 52;
+          body.classList.toggle('vertical', vertical);
+          size = vertical ? stack : side;
+        } else {
+          size = Math.min(W, H);
+        }
+        // 어르신 손가락 기준: 4×4면 칸이 44px 이상 되도록 최소 크기 보장
+        const minSize = Math.min(W, cfg.size * 52);
+        root.style.setProperty('--gsize', Math.floor(Math.max(minSize, Math.min(size, 480))) + 'px');
+      }
+      requestAnimationFrame(() => {
+        layout();
+        const work = root.closest('.work');
+        if (work && 'ResizeObserver' in window) { ro = new ResizeObserver(() => layout()); ro.observe(work); }
+      });
+      return {
+        instruction: cfg.mode === 'copy'
+          ? '보기와 똑같은 자리에 점을 찍고 [다 했어요]를 눌러 주세요.'
+          : `점의 자리를 ${cfg.show}초 동안 잘 기억해 주세요.`,
+        el: root,
+        submit: check,
+        hint() {
+          if (!enabled) return;
+          if (cfg.mode === 'memory') {
+            showAnswerOn(input.cells, 'flash');
+            timers.push(setTimeout(() => hideAnswerOn(input.cells, 'flash'), 1500));
+          } else {
+            const m = [...answer].find((i) => !picked.has(i));
+            if (m != null) input.cells[m].classList.add('pulse');
+          }
+        },
+        reveal() {
+          done = true;
+          picked.forEach((i) => { if (!answer.has(i)) input.cells[i].classList.remove('on'); });
+          showAnswerOn(input.cells, 'revealed');
+        },
+        destroy() { timers.forEach(clearTimeout); if (ro) ro.disconnect(); },
+      };
+    },
+  };
+
+  /* ================= 5. 숫자 순서대로 잇기 (실행) ================= */
+  P.trail = {
+    id: 'trail', domain: '실행', name: '숫자 순서대로 잇기', itemsPerRound: 1, minutes: 1,
+    how: '흩어진 숫자를 작은 수부터 차례대로 누르면 선으로 이어져요.',
+    example: '<span class="ex-circle">1</span><span class="ex-op">→</span><span class="ex-circle">2</span><span class="ex-op">→</span><span class="ex-circle">3</span><span class="ex-op">→ …</span>',
+    create(ctx) {
+      const r = ctx.rnd, lv = ctx.level;
+      const cfg = { 1: [1, 10], 2: [1, 15], 3: [50, 70] }[lv];
+      const nums = range(cfg[0], cfg[1]);
+      const N = nums.length;
+      // 겹치지 않게 무작위 배치 (0~1 좌표)
+      let minD = 0.62 / Math.sqrt(N), pts = [];
+      for (let attempt = 0; attempt < 60 && pts.length < N; attempt++) {
+        pts = [];
+        for (let t = 0; t < 4000 && pts.length < N; t++) {
+          const p = { x: 0.07 + r() * 0.86, y: 0.07 + r() * 0.86 };
+          if (pts.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= minD)) pts.push(p);
+        }
+        if (pts.length < N) minD *= 0.94;
+      }
+      const svg = svgEl('svg', { class: 'trail-lines', viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+      let next = 0, keepPulse = false;
+      const btns = nums.map((v, i) => {
+        const b = el('button', { class: 'trail-num', type: 'button', style: `left:${(pts[i].x * 100).toFixed(2)}%;top:${(pts[i].y * 100).toFixed(2)}%` }, String(v));
+        b.addEventListener('click', () => tap(i, b));
+        return b;
+      });
+      function clearHint() { btns.forEach((b) => b.classList.remove('pulse')); }
+      function pulseNext() { clearHint(); if (btns[next]) btns[next].classList.add('pulse'); }
+      function tap(i, b) {
+        if (next >= N || b.classList.contains('on')) return;
+        if (i === next) {
+          b.classList.add('on');
+          if (i > 0) svg.append(svgEl('line', { x1: pts[i - 1].x * 100, y1: pts[i - 1].y * 100, x2: pts[i].x * 100, y2: pts[i].y * 100, 'vector-effect': 'non-scaling-stroke' }));
+          next++;
+          if (keepPulse) pulseNext(); else clearHint();
+          if (next === N) ctx.correct();
+        } else {
+          shake(b);
+          ctx.wrong(`${nums[next]}을(를) 찾아 주세요.`);
+        }
+      }
+      return {
+        instruction: `${cfg[0]}부터 ${cfg[1]}까지 차례대로 숫자를 눌러 이어 주세요.`,
+        el: el('div', { class: 'trail' }, el('div', { class: 'trail-stage' }, svg, btns)),
+        hint: pulseNext,
+        reveal() { keepPulse = true; pulseNext(); },
+        endsOnReveal: false,
+      };
+    },
+  };
+
+  DN.ORDER = ['jamo', 'shapes', 'symbol', 'dots', 'trail'];
+})();
