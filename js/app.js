@@ -33,8 +33,10 @@
   };
 
   function applySettings() {
-    document.documentElement.style.setProperty('--fs', [20, 23, 26][S.settings().fontStep] + 'px');
+    document.documentElement.style.setProperty('--fs', FONT_SIZES[S.settings().fontStep] + 'px');
   }
+  const FONT_SIZES = [24, 28, 32];
+  const FONT_LABELS = ['보통', '크게', '아주 크게'];
   const say = (text) => { if (S.settings().autoTTS) tts.speak(text); };
 
   function streak() {
@@ -114,7 +116,7 @@
     });
 
     app.replaceChildren(el('div', { class: 'screen home' },
-      el('header', { class: 'appbar' }, brand(), el('button', { class: 'btn btn-ghost', type: 'button', onclick: openSettings }, '설정')),
+      el('header', { class: 'appbar' }, brand(), el('div', { class: 'appbar-actions' }, fontBtn(), el('button', { class: 'btn btn-ghost', type: 'button', onclick: openSettings }, '설정'))),
       el('div', { class: 'home-grid' },
         el('section', { class: 'card hero' },
           el('div', { class: 'muted' }, DN.prettyDate(DN.today())),
@@ -133,6 +135,25 @@
       el('p', { class: 'footnote' }, '두뇌운동은 매일의 두뇌 활동을 돕는 앱이며, 질병을 진단하거나 치료하지 않습니다.')));
   }
 
+  /* 글자 크기: 어느 화면에서나 한 번에 바꾸기 */
+  const fontBtn = () => el('button', { class: 'btn btn-font', type: 'button', 'aria-label': '글자 크기 바꾸기', onclick: openFontSheet },
+    el('span', { class: 'font-ico', 'aria-hidden': 'true' }, el('small', null, '가'), '가'), el('span', { class: 'font-label' }, '글자 크기'));
+  function openFontSheet() {
+    const cur = S.settings().fontStep;
+    modal({
+      title: '글자 크기',
+      text: '보기 편한 크기를 눌러 주세요.',
+      body: el('div', { class: 'font-options' }, FONT_SIZES.map((px, i) =>
+        el('button', { class: 'font-option' + (cur === i ? ' on' : ''), type: 'button', 'aria-pressed': String(cur === i), onclick: () => {
+          store.set('settings', { ...S.settings(), fontStep: i });
+          applySettings();
+          document.querySelectorAll('.overlay').forEach((o) => o.remove());
+          if (!run) renderHome();
+        } }, el('span', { class: 'font-sample', style: `font-size:${px}px` }, '가나다 123'), el('span', { class: 'font-name' }, FONT_LABELS[i])))),
+      buttons: [{ label: '닫기' }],
+    });
+  }
+
   function openSettings() {
     const s = S.settings();
     const seg = (label, opts, cur, key) => el('div', { class: 'setting' }, el('span', null, label),
@@ -144,7 +165,7 @@
     modal({
       title: '설정',
       body: el('div', { class: 'settings' },
-        seg('글자 크기', [['보통', 0], ['크게', 1], ['아주 크게', 2]], s.fontStep, 'fontStep'),
+        seg('글자 크기', FONT_LABELS.map((t, i) => [t, i]), s.fontStep, 'fontStep'),
         seg('문제 읽어주기', [['켜기', true], ['끄기', false]], s.autoTTS, 'autoTTS'),
         installRow(),
         el('div', { class: 'setting dev' }, el('span', null, '시험용'),
@@ -239,6 +260,7 @@
       el('header', { class: 'play-top' },
         el('button', { class: 'btn btn-ghost', type: 'button', onclick: pause }, '잠시 멈춤'),
         stepper(),
+        fontBtn(),
         el('span', { class: 'step-count' }, run.mode === 'daily' ? `${run.slot + 1} / ${config.slotsPerDay}` : '')),
       prevName ? el('div', { class: 'done-banner', role: 'status' }, el('span', { class: 'check' }, '✓'), `${prevName} 완료! 잘하셨어요.`) : null,
       el('section', { class: 'card intro-card' },
@@ -274,6 +296,7 @@
       el('header', { class: 'play-top' },
         el('button', { class: 'btn btn-ghost', type: 'button', onclick: pause }, '잠시 멈춤'),
         stepper(),
+        fontBtn(),
         el('span', { class: 'step-count' }, run.mode === 'daily' ? `${run.slot + 1} / ${config.slotsPerDay}` : '')),
       el('div', { class: 'play-body' },
         el('aside', { class: 'card panel' },

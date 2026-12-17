@@ -130,7 +130,7 @@
         b.addEventListener('click', () => tap(b));
         return b;
       });
-      const grid = el('div', { class: 'shape-grid', style: `--cols:${cfg.cols}` }, cells);
+      const grid = el('div', { class: 'shape-grid', style: `--cols:${cfg.cols};--rows:${Math.ceil(cfg.total / cfg.cols)}` }, cells);
       const options = el('div', { class: 'count-options', hidden: true });
       const answers = shuffle(r, n > 1 ? [n - 1, n, n + 1] : [n, n + 1, n + 2]);
       const optBtns = answers.map((v) =>
@@ -215,7 +215,9 @@
         syms.map((s, i) => el('div', { class: 'legend-cell' }, el('span', { class: 'sym' }, s), el('span', { class: 'val' }, String(vals[i])))));
       const termEls = idx.map((i) => el('span', { class: 'term' }, el('span', { class: 'sym' }, syms[i]), el('span', { class: 'term-val' }, String(vals[i]))));
       const display = el('span', { class: 'answer-box' }, '?');
-      const eq = el('div', { class: 'equation' }, termEls.flatMap((t, i) => (i ? [el('span', { class: 'op' }, ops[i - 1]), t] : [t])), el('span', { class: 'op' }, '='), display);
+      const eq = el('div', { class: 'equation' },
+        el('div', { class: 'eq-terms' }, termEls.map((t, i) => el('div', { class: 'eq-row' }, el('span', { class: 'op' }, i ? ops[i - 1] : ''), t))),
+        el('div', { class: 'eq-result' }, el('span', { class: 'op' }, '='), display));
 
       let input = '', done = false;
       const show = () => { display.textContent = input || '?'; display.classList.toggle('empty', !input); };
@@ -321,10 +323,13 @@
         // 높이는 화면 기준으로 계산 (내용 크기에 끌려가지 않게)
         const bar = document.querySelector('.actionbar');
         const top = work.getBoundingClientRect().top + window.scrollY;
-        const H = window.innerHeight - top - (bar ? bar.offsetHeight : 0) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12 - (cfg.mode === 'memory' ? status.offsetHeight + 12 : 0);
+        const fitted = cs.containerType === 'size'; // 태블릿 가로: 문제 칸 높이가 고정됨
+        const room = fitted ? work.clientHeight : window.innerHeight - top - (bar ? bar.offsetHeight : 0);
+        const H = room - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12 - (cfg.mode === 'memory' ? status.offsetHeight + 12 : 0);
         let size;
         if (cfg.mode === 'copy') {
-          const cap = 34, gap = 20;
+          const capEl = root.querySelector('.grid-caption');
+          const cap = (capEl ? capEl.offsetHeight : 30) + 6, gap = 20;
           const side = Math.min((W - gap) / 2, H - cap);
           const stack = Math.min(W, (H - 2 * cap - gap) / 2);
           // 둘 다 너무 작으면 위아래로 (가로 폭을 넘지 않고 세로로 조금 스크롤)

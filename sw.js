@@ -3,7 +3,7 @@
  * - 글꼴 등 외부 파일은 처음 받을 때 저장해 두고 이후엔 저장본 사용
  * 앱 파일을 고치면 아래 VERSION 숫자를 올려 주세요. 그래야 새 버전으로 바뀝니다.
  */
-const VERSION = 'dunoe-v0.3.0';
+const VERSION = 'dunoe-v0.3.1';
 const APP_FILES = [
   './',
   './index.html',
