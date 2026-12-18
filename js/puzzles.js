@@ -27,7 +27,7 @@
   DN.decompose = decompose;
 
   P.jamo = {
-    id: 'jamo', domain: '언어', name: '자모 나누기', itemsPerRound: 3, minutes: 2,
+    id: 'jamo', domain: '언어', name: '자모 나누기', itemsPerRound: 5, minutes: 2,
     how: '글자 하나를 자음, 모음, 받침으로 나눕니다. 아래 조각을 순서대로 누르면 빈칸이 채워져요.',
     example: '<span class="ex-box">달</span><span class="ex-op">→</span><span class="ex-box">ㄷ</span><span class="ex-op">+</span><span class="ex-box">ㅏ</span><span class="ex-op">+</span><span class="ex-box">ㄹ</span>',
     create(ctx) {
@@ -122,7 +122,7 @@
     `<svg viewBox="0 0 100 100" aria-hidden="true" class="shape-svg">${SHAPE_MARKUP[kind]}</svg>`;
 
   P.shapes = {
-    id: 'shapes', domain: '시지각·주의', name: '도형 찾아 칠하고 세기', itemsPerRound: 1, minutes: 2,
+    id: 'shapes', domain: '시지각·주의', name: '도형 찾아 칠하고 세기', itemsPerRound: 5, minutes: 4,
     how: '보기와 같은 모양을 모두 찾아 누르면 색이 칠해져요. 다 찾으면 모두 몇 개인지 고릅니다.',
     get example() { return ['star', 'circle', 'star', 'square'].map((k, i) => `<span class="ex-shape${i % 2 ? '' : ' on'}">${shapeSvg(k)}</span>`).join(''); },
     create(ctx) {
@@ -201,7 +201,7 @@
   const SYMBOLS = ['★', '●', '▲', '■', '◆', '♥︎', '♣︎', '♠︎', '♪︎'];
 
   P.symbol = {
-    id: 'symbol', domain: '수리', name: '기호 계산', itemsPerRound: 3, minutes: 2,
+    id: 'symbol', domain: '수리', name: '기호 계산', itemsPerRound: 5, minutes: 3,
     how: '표에서 기호가 어떤 숫자인지 보고 계산합니다. 답을 누른 뒤 [확인]을 눌러요.',
     example: '<span class="ex-box">★=3</span><span class="ex-box">●=5</span><span class="ex-op">→</span><span class="ex-box">★ + ●</span><span class="ex-op">=</span><span class="ex-box ex-ans">8</span>',
     create(ctx) {
@@ -259,7 +259,7 @@
 
   /* ================= 4. 점 위치 (보고 찍기 / 기억해서 찍기) ================= */
   P.dots = {
-    id: 'dots', domain: '기억', name: '점 위치 기억하기', itemsPerRound: 2, minutes: 2,
+    id: 'dots', domain: '기억', name: '점 위치 기억하기', itemsPerRound: 5, minutes: 3,
     how: '점이 찍힌 자리를 보고 똑같은 자리에 점을 찍습니다. 익숙해지면 잠깐 보고 기억해서 찍어요.',
     example: '<span class="ex-grid">' + [1,0,0,1,0,1,0,0,0,0,1,0].map((v) => `<i class="${v ? 'on' : ''}"></i>`).join('') + '</span>',
     create(ctx) {
@@ -387,7 +387,7 @@
 
   /* ================= 5. 숫자 순서대로 잇기 (실행) ================= */
   P.trail = {
-    id: 'trail', domain: '실행', name: '숫자 순서대로 잇기', itemsPerRound: 1, minutes: 1,
+    id: 'trail', domain: '실행', name: '숫자 순서대로 잇기', itemsPerRound: 5, minutes: 4,
     how: '흩어진 숫자를 작은 수부터 차례대로 누르면 선으로 이어져요.',
     example: '<span class="ex-circle">1</span><span class="ex-op">→</span><span class="ex-circle">2</span><span class="ex-op">→</span><span class="ex-circle">3</span><span class="ex-op">→ …</span>',
     create(ctx) {
@@ -446,7 +446,7 @@
   const FILLER = '가나다라마바사아자차카타파하고노도로모보소오조추'.split('');
 
   P.reverse = {
-    id: 'reverse', domain: '언어', name: '거꾸로 쓴 낱말 바로 읽기', itemsPerRound: 2, minutes: 2,
+    id: 'reverse', domain: '언어', name: '거꾸로 쓴 낱말 바로 읽기', itemsPerRound: 5, minutes: 3,
     how: '낱말이 거꾸로 적혀 있어요. 원래 낱말이 되도록 아래 글자를 앞에서부터 차례대로 눌러 주세요.',
     example: '<span class="ex-box">차 동 자</span><span class="ex-op">→</span><span class="ex-box">자</span><span class="ex-box">동</span><span class="ex-box">차</span>',
     create(ctx) {
@@ -498,7 +498,7 @@
   const ALL_SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'pentagon', 'hexagon', 'cross', 'trapezoid'];
 
   P.overlap = {
-    id: 'overlap', domain: '시지각·주의', name: '겹친 도형 찾기', itemsPerRound: 2, minutes: 2,
+    id: 'overlap', domain: '시지각·주의', name: '겹친 도형 찾기', itemsPerRound: 5, minutes: 3,
     how: '여러 도형이 겹쳐 그려져 있어요. 그림 속에 들어 있는 도형을 아래 보기에서 모두 찾아 눌러 주세요.',
     get example() {
       return `<span class="ex-overlap">${overlapSvg([['circle', 42, 50, 0.62], ['square', 58, 50, 0.6]])}</span><span class="ex-op">→</span>`
@@ -554,7 +554,7 @@
   const UNITS = [{ sym: '■', val: 100, name: '백' }, { sym: '●', val: 10, name: '십' }, { sym: '△', val: 1, name: '일' }];
 
   P.numsym = {
-    id: 'numsym', domain: '수리', name: '숫자를 기호로 바꾸기', itemsPerRound: 3, minutes: 2,
+    id: 'numsym', domain: '수리', name: '숫자를 기호로 바꾸기', itemsPerRound: 5, minutes: 3,
     how: '약속대로 숫자를 기호로 바꿉니다. ●는 10, △는 1이에요. 기호 버튼을 눌러 숫자를 만들고 [확인]을 눌러 주세요.',
     example: '<span class="ex-box">24</span><span class="ex-op">→</span><span class="ex-box">●● △△△△</span>',
     create(ctx) {
@@ -601,7 +601,7 @@
   const CARD_COLORS = ['#E9A23B', '#2E66C7', '#B23A55', '#1E6B5C', '#7B4FB8', '#C2611F'];
 
   P.cards = {
-    id: 'cards', domain: '기억', name: '카드 짝 맞추기', itemsPerRound: 1, minutes: 2,
+    id: 'cards', domain: '기억', name: '카드 짝 맞추기', itemsPerRound: 5, minutes: 4,
     how: '처음에 카드 그림을 잠깐 보여 드려요. 잘 기억했다가, 같은 그림 카드 두 장을 차례로 눌러 짝을 맞춰 주세요.',
     get example() {
       return ['star', 'circle', 'star'].map((k, i) => `<span class="ex-card${i === 1 ? ' back' : ''}" style="--c:${CARD_COLORS[i === 1 ? 1 : 0]}">${i === 1 ? '' : shapeSvg(k)}</span>`).join('');
@@ -672,7 +672,7 @@
 
   /* ================= 10. 규칙 찾아 빈칸 채우기 (실행) ================= */
   P.pattern = {
-    id: 'pattern', domain: '실행', name: '규칙 찾아 빈칸 채우기', itemsPerRound: 3, minutes: 2,
+    id: 'pattern', domain: '실행', name: '규칙 찾아 빈칸 채우기', itemsPerRound: 5, minutes: 2,
     how: '늘어선 숫자나 모양에는 규칙이 있어요. 규칙을 찾아 빈칸(?)에 들어갈 것을 아래에서 골라 주세요.',
     example: '<span class="ex-box">2</span><span class="ex-box">4</span><span class="ex-box">6</span><span class="ex-box ex-ans">?</span><span class="ex-op">→ 8</span>',
     create(ctx) {
