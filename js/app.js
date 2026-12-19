@@ -126,13 +126,13 @@
           el('div', { class: 'hero-stats' },
             el('div', { class: 'stat' }, el('strong', null, `${st}일`), el('span', null, '연속 참여')),
             el('div', { class: 'stat' }, el('strong', null, `${Math.min(prog.slot, config.slotsPerDay)}/${config.slotsPerDay}`), el('span', null, '오늘 진행'))),
-          el('h2', { class: 'card-title' }, '이번 주 기록'),
-          weekStrip()),
+          el('div', { class: 'hero-week' }, el('h2', { class: 'card-title' }, '이번 주 기록'), weekStrip())),
         el('section', { class: 'card plan' },
           el('div', { class: 'plan-head' }, el('h2', { class: 'card-title' }, '오늘의 두뇌 운동'), el('span', { class: 'muted' }, `${config.slotsPerDay}가지 · 약 ${totalMinutes()}분`)),
           el('ol', { class: 'plan-list' }, plan),
           startBtn,
-          doneToday && extraLeft > 0 ? el('p', { class: 'muted center' }, `추가 문제는 오늘 ${extraLeft}번 더 할 수 있어요.`) : null)),
+          doneToday && extraLeft > 0 ? el('p', { class: 'muted center' }, `추가 문제는 오늘 ${extraLeft}번 더 할 수 있어요.`) : null),
+        el('section', { class: 'card week-card' }, el('h2', { class: 'card-title' }, '이번 주 기록'), weekStrip())),
       el('p', { class: 'footnote' }, '두뇌운동은 매일의 두뇌 활동을 돕는 앱이며, 질병을 진단하거나 치료하지 않습니다.')));
   }
 
@@ -310,7 +310,7 @@
           el('div', { class: 'panel-top' }, tag(pz), ui.items),
           el('h1', { class: 'panel-title' }, pz.name),
           ui.instruction,
-          el('button', { class: 'btn btn-secondary btn-sm listen', type: 'button', onclick: () => tts.speak(ui.instruction.textContent) }, '다시 듣기'),
+          el('button', { class: 'btn btn-secondary btn-sm listen', type: 'button', onclick: () => tts.speak(ui.instruction.textContent) }, el('span', { class: 'l-full' }, '다시 '), '듣기'),
           ui.feedback),
         el('section', { class: 'card work' }, ui.stage)),
       el('footer', { class: 'actionbar' },
@@ -333,6 +333,40 @@
     actionHint.textContent = '';
   }
 
+  /* 스마트폰: 퍼즐이 문제 칸보다 크면 칸에 맞게 줄여서 한 화면에 모두 보이게 함 */
+  const phoneMQ = window.matchMedia ? window.matchMedia('(max-width: 600px)') : { matches: false };
+  const FIT_MIN = 0.55;
+  let fitRO = null, fitRaf = 0;
+  function fitStage() {
+    fitRaf = 0;
+    if (!run || !run.ui || !run.q || !run.q.el || !run.q.el.style) return;
+    const stage = run.ui.stage, q = run.q.el;
+    q.style.transform = '';
+    q.removeAttribute('data-fit');
+    if (!phoneMQ.matches) return;
+    const availH = stage.clientHeight, availW = stage.clientWidth;
+    const nh = q.offsetHeight, nw = Math.max(q.offsetWidth, q.scrollWidth);
+    if (!availH || !availW || !nh || !nw) return;
+    const raw = Math.min(1, availH / nh, availW / nw);
+    const s = Math.max(FIT_MIN, raw);
+    if (s < 0.995) {
+      // 더 줄일 수 없을 만큼 큰 경우: 위쪽에 맞추고 문제 칸 안에서 스크롤
+      q.style.transformOrigin = raw < FIT_MIN ? 'top center' : 'center center';
+      q.style.transform = `scale(${s.toFixed(3)})`;
+      q.setAttribute('data-fit', s.toFixed(2));
+    }
+  }
+  const scheduleFit = () => { if (!fitRaf) fitRaf = requestAnimationFrame(fitStage); };
+  function watchFit() {
+    if (fitRO) { fitRO.disconnect(); fitRO = null; }
+    scheduleFit();
+    if (!('ResizeObserver' in window) || !run || !run.ui) return;
+    fitRO = new ResizeObserver(scheduleFit);
+    fitRO.observe(run.ui.stage);
+    fitRO.observe(run.q.el);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFit);
+  }
+
   function startItem() {
     if (run.q && run.q.destroy) run.q.destroy();
     Object.assign(run, { wrongs: 0, hinted: false, revealed: false, locked: false, t0: Date.now() });
@@ -341,6 +375,7 @@
     run.q = run.puzzle.create({ level: run.level, rnd: DN.rng(seed), correct: onCorrect, wrong: onWrong, setInstruction, setAction });
     run.ui.stage.classList.remove('correct');
     run.ui.stage.replaceChildren(run.q.el);
+    watchFit();
     const n = run.puzzle.itemsPerRound;
     run.ui.items.replaceChildren(...(n > 1 ? [el('span', { class: 'muted' }, `문제 ${run.item + 1}/${n}`), el('span', { class: 'mini-dots' }, Array.from({ length: n }, (_, i) => el('i', { class: i < run.item ? 'done' : i === run.item ? 'now' : '' })))] : []));
     feedback('');
